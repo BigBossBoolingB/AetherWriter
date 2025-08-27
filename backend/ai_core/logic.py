@@ -1,3 +1,6 @@
+import os
+import json
+from openai import OpenAI
 from backend.schemas import (
     NarrativePotential,
     CharacterCoreDNA,
@@ -5,6 +8,9 @@ from backend.schemas import (
     Pillar,
     WovenScene,
 )
+
+# Client is initialized within the function to allow for lazy instantiation
+# and to prevent errors during test collection when API keys may not be set.
 
 def run_genesis_forge(seed: str) -> NarrativePotential:
     """
@@ -20,35 +26,41 @@ def run_genesis_forge(seed: str) -> NarrativePotential:
         potential_genres=["Dystopian", "Sci-Fi", "Thriller"]
     )
 
+
 def forge_archetype(archetype: str) -> CharacterCoreDNA:
     """
-    Forges the immutable psychological core for a chosen archetype.
+    Forges the immutable psychological core for a chosen archetype using an AI model.
     """
-    archetypes = {
-        "The Sovereign": CharacterCoreDNA(
-            primal_desire="To maintain absolute control.",
-            foundational_fear="Losing power and becoming irrelevant.",
-            fatal_flaw="Hubris and inability to trust others."
-        ),
-        "The Rebel": CharacterCoreDNA(
-            primal_desire="To dismantle an unjust system.",
-            foundational_fear="Becoming the oppressor they fought against.",
-            fatal_flaw="Self-destruction and alienating allies."
-        ),
-        "The Trickster": CharacterCoreDNA(
-            primal_desire="To disrupt the status quo through chaos.",
-            foundational_fear="Being ignored or figured out.",
-            fatal_flaw="Inability to form genuine connections."
+    client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
+    system_prompt = """You are a master mythologist and Jungian psychologist. Your task is to define the immutable core of a character archetype. Respond ONLY with a valid JSON object containing three keys: "primal_desire", "foundational_fear", and "fatal_flaw". Do not include any other text, explanations, or markdown."""
+    user_prompt = f"The archetype is: {archetype}"
+
+    try:
+        completion = client.chat.completions.create(
+            model="gpt-4o",
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt}
+            ],
+            response_format={"type": "json_object"}
         )
-    }
-    return archetypes.get(
-        archetype,
-        CharacterCoreDNA(
-            primal_desire="Unknown",
-            foundational_fear="Unknown",
-            fatal_flaw="Unknown Archetype"
+        response_content = completion.choices[0].message.content
+        archetype_data = json.loads(response_content)
+
+        return CharacterCoreDNA(
+            primal_desire=archetype_data.get("primal_desire", "N/A"),
+            foundational_fear=archetype_data.get("foundational_fear", "N/A"),
+            fatal_flaw=archetype_data.get("fatal_flaw", "N/A")
         )
-    )
+    except Exception as e:
+        # In a real application, this would be logged extensively.
+        print(f"Error calling OpenAI or parsing response: {e}")
+        return CharacterCoreDNA(
+            primal_desire="Error generating desire",
+            foundational_fear="Error generating fear",
+            fatal_flaw="Error generating flaw"
+        )
+
 
 def generate_loom_structure(blueprint: str) -> NarrativeStructure:
     """
