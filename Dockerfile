@@ -1,5 +1,5 @@
-# Use an official Python runtime as a parent image
-FROM python:3.11-slim
+# Use a secure, private base image from ghcr.io
+FROM ghcr.io/aether-corp/python:3.11-slim
 
 # Set the working directory in the container
 WORKDIR /app
